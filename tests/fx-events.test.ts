@@ -86,14 +86,34 @@ describe('战斗表现事件', () => {
         expect((hit2 as any).atkType).toBe('siege');
     });
 
-    it('攻击水晶不产生 hit 事件（水晶走专属 crystalHit 表现）', () => {
+    it('远程攻击水晶不产生 hit 事件（水晶走专属 crystalHit 表现）', () => {
         const engine = makeEngine();
         const s = writableState(engine);
         clearBattlefield(s);
-        s.units = [makeUnit({ side: 'red', id: 'r1', type: 'tank', x: 495, y: 0, atk: 100, range: 55, speed: 0 })];
+        s.units = [makeUnit({ side: 'red', id: 'r1', type: 'ranged', x: 440, y: 0, atk: 100, range: 200, speed: 0 })];
         engine.step(1 / 60);
         const fx = engine.drainFx();
         expect(fx.some(e => e.type === 'hit')).toBe(false);
+    });
+
+    it('近战攻击水晶发出本体边缘 hit，保留攻击者和受击方信息', () => {
+        for (const type of ['tank', 'rush'] as const) {
+            for (const side of ['red', 'blue'] as const) {
+                const engine = makeEngine();
+                const s = writableState(engine);
+                clearBattlefield(s);
+                s.aiEnabled = false;
+                const direction = side === 'red' ? 1 : -1;
+                s.units = [makeUnit({ id: 'attacker', side, type, x: direction * 444, y: 0,
+                    atk: 100, range: 56, speed: 0, firstStrikeDone: true })];
+                const crystal = s.crystals.find(c => c.side !== side)!;
+                const before = crystal.hp;
+                engine.step(1 / 30);
+                expect(engine.drainFx()).toContainEqual(expect.objectContaining({ type: 'hit',
+                    uid: 'attacker', atkType: type, side: crystal.side, x: direction * 460, y: 0 }));
+                expect(crystal.hp).toBe(before - 75); // 仅补表现，原有非攻城水晶减伤不变。
+            }
+        }
     });
 
     it('fx 事件不写入 GameState（确定性序列化不受污染）', () => {

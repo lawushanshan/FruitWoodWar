@@ -8,6 +8,7 @@ import { ColorSpriteFactory, type Shape } from './color-sprite-factory';
 import { NodePool } from './node-pool';
 import { ArtLibrary } from './art-library';
 import { projectilePose } from './projectile-motion';
+import type { MeleeStyle } from './melee-motion';
 
 type Side = 'red' | 'blue';
 type Kind = 'flash' | 'dust' | 'ring' | 'debris' | 'slash' | 'projectile';
@@ -81,6 +82,24 @@ export class BattleEffects {
             x, y + 5, 0.16, 245, 'star');
         if (fx) { fx.angle = Math.random() * 80 - 40; this.animate(fx, 0); }
         this.fragments(x, y, 2, 5, side === 'red' ? WARM : COOL);
+    }
+
+    /** 近战专属：沿接触方向的挥击弧 + 不扩散的命中星芒。side 为攻击者一侧。 */
+    playMeleeImpact(sx: number, sy: number, tx: number, ty: number, side: Side, style: MeleeStyle) {
+        const dx = tx - sx, dy = ty - sy;
+        const distance = Math.hypot(dx, dy);
+        const ux = distance > 0.01 ? dx / distance : side === 'red' ? 1 : -1;
+        const uy = distance > 0.01 ? dy / distance : 0;
+        const x = tx - ux * Math.min(10, distance * 0.2), y = ty - uy * Math.min(10, distance * 0.2) + 6;
+        const charge = style === 'charge';
+        const color = side === 'red' ? WARM : COOL;
+        const arc = this.emit('slash', 'fx/kenney/slash_03', charge ? 58 : 48, color,
+            x - ux * 6, y - uy * 6, charge ? 0.25 : 0.22, 255);
+        if (arc) { arc.angle = Math.atan2(uy, ux) * 180 / Math.PI - 30; this.animate(arc, 0); }
+        const flash = this.emit('flash', 'fx/kenney/star_04', charge ? 46 : 38, new Color(255, 247, 214),
+            x, y, 0.21, 255, 'star');
+        if (flash) { flash.angle = 25; this.animate(flash, 0); }
+        this.fragments(x, y - 6, style === 'tank' ? 3 : 2, 6, color);
     }
 
     /** 保留调用参数，按兵种选择干净贴图与运动方式；巨石有抛物线和独立地面影子。 */

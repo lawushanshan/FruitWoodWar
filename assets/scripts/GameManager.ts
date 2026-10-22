@@ -456,12 +456,13 @@ export class GameManager extends Component {
         }
 
         if (phase === 'playing') {
+            // 先创建本帧新单位；首帧命中不再因为动画节点尚不存在而丢失动作。
+            this.gameView.sync(this.engine.state, dt, this.online);
             this.detectEffects();
             this.flushCrystalDamage(dt);
             this.consumeFx();
             this.detectTutorial();
             this.entityInfo.update(this.engine.state, dt);
-            this.gameView.sync(this.engine.state, dt, this.online);
             this.hudView.update(this.engine.state);
             this.floatingText.update(dt);
             this.deathEffect.update(dt);
@@ -500,26 +501,19 @@ export class GameManager extends Component {
         for (const e of fx) {
             if (e.type === 'hit') {
                 // 命中音效（AudioManager 内部限流，团战不会嘈杂）
-                this.audio.play('attack');
+                this.audio.play(e.atkType === 'tank' || e.atkType === 'rush' ? 'hit' : 'attack');
                 // 按攻击者定位差异化（缺 sx 的旧事件回退通用命中表现）
                 const sx = e.sx ?? e.x, sy = e.sy ?? e.y;
                 switch (e.atkType) {
                     case 'tank':
-                        // 重击感：攻击者冲锋突进 + 命中爆闪 + 碎石迸溅
-                        if (e.uid) this.gameView.playMeleeLunge(e.uid, sx, sy, e.x, e.y);
-                        this.battleEffects.playImpact(e.x, e.y, e.side);
-                        this.battleEffects.playDebrisBurst(e.x, e.y, 3);
+                        // hit.side 是受击方，近战弧光取攻击方；重击与前探动作配套。
+                        if (e.uid) this.gameView.playMeleeLunge(e.uid, sx, sy, e.x, e.y, 'tank');
+                        this.battleEffects.playMeleeImpact(sx, sy, e.x, e.y, e.side === 'red' ? 'blue' : 'red', 'tank');
                         break;
                     case 'rush':
-                        // 突进感：攻击者冲锋突进；首击为范围冲击（撞上去的冲击波，由 slam 事件补）
-                        // 表现与"挥砍"语义不符 → 首击不放月牙，后续普攻保留月牙斩 + 轻命中
-                        if (e.uid) this.gameView.playMeleeLunge(e.uid, sx, sy, e.x, e.y);
-                        if (e.first) {
-                            this.battleEffects.playImpact(e.x, e.y, e.side);
-                        } else {
-                            this.battleEffects.playSlash(e.x, e.y, e.side);
-                            this.battleEffects.playImpact(e.x, e.y, e.side);
-                        }
+                        // 首撞更有力，范围反馈仍走 slam；普通攻击保留清楚的方向弧光。
+                        if (e.uid) this.gameView.playMeleeLunge(e.uid, sx, sy, e.x, e.y, e.first ? 'charge' : 'rush');
+                        this.battleEffects.playMeleeImpact(sx, sy, e.x, e.y, e.side === 'red' ? 'blue' : 'red', e.first ? 'charge' : 'rush');
                         break;
                     case 'ranged':
                         // 轻快感：细箭（24px——实测 18px 在深色路带上几乎隐形）+ 小命中（飞抵后同步，箭到即中）

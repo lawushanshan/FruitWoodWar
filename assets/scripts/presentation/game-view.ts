@@ -20,6 +20,7 @@ import { BUILDING_CONFIG } from '../config/building-config';
 import { UNIT_CONFIG } from '../config/unit-config';
 import { GAME_CONFIG } from '../config/game-config';
 import { ArtLibrary } from './art-library';
+import { MELEE_DURATION, meleePose, meleeReach, type MeleeStyle } from './melee-motion';
 import type { GameState, Side, UnitType, UnitState, FactionId } from '../core/types';
 
 /** 实体颜色表（按阵营边；灰盒兜底与敌我色环共用） */
@@ -198,16 +199,17 @@ export class GameView {
     }
 
     /**
-     * 近战冲锋表现：单位 Body 向目标方向突进 7px 再弹回（0.2s sin 半周期）。
+     * 近战出手：12～18px 前探、短暂停留、压缩回弹；不移动逻辑坐标。
      * 由 GameManager 消费 hit 事件（tank/rush）时调用；与行走/待机动画叠加。
      */
-    playMeleeLunge(unitId: string, fromX: number, fromY: number, toX: number, toY: number) {
+    playMeleeLunge(unitId: string, fromX: number, fromY: number, toX: number, toY: number, style: MeleeStyle = 'tank') {
         const anim = this.unitAnim.get(unitId);
         if (!anim) return; // 单位节点尚未创建（同帧出生即攻击等边缘情况）
         const dx = toX - fromX, dy = toY - fromY;
         const len = Math.hypot(dx, dy);
         if (len < 1) return;
-        anim.lunge = { t: 0, dur: 0.2, ox: (dx / len) * 7, oy: (dy / len) * 7 };
+        const reach = meleeReach(style, len);
+        anim.lunge = { t: 0, dur: MELEE_DURATION[style], ox: (dx / len) * reach, oy: (dy / len) * reach };
     }
 
     /** 开始一段出生弹入动画（建筑/塔/水晶创建时调用） */
@@ -581,17 +583,18 @@ export class GameView {
                 anim.lastX = u.x; anim.lastY = u.y;
                 const moving = anim.movingHold > 0;
 
-                // 近战冲锋（lunge）：sin 半周期冲向目标再弹回，与行走动画叠加
+                // 出手压住待机/步行起伏，减少“还在走路”的观感。
                 let lungeX = 0, lungeY = 0;
+                let pose = meleePose(1);
                 if (anim.lunge) {
                     anim.lunge.t += dt;
                     const lp = anim.lunge.t / anim.lunge.dur;
                     if (lp >= 1) {
                         anim.lunge = null;
                     } else {
-                        const k = Math.sin(lp * Math.PI);
-                        lungeX = anim.lunge.ox * k;
-                        lungeY = anim.lunge.oy * k;
+                        pose = meleePose(lp);
+                        lungeX = anim.lunge.ox * pose.strike;
+                        lungeY = anim.lunge.oy * pose.strike;
                     }
                 }
 
@@ -626,12 +629,13 @@ export class GameView {
                     const idleSx = 1 - (breathe - 1) * 0.6;
 
                     // 混合输出（lunge 位移全额叠加，冲锋瞬间保留前倾）
-                    const lungeTilt = lungeX !== 0 || lungeY !== 0 ? dirX * 4 : 0;
-                    body.setPosition(lungeX, (idleY * (1 - blend) + walkY * blend) + lungeY, 0);
-                    body.angle = walkAngle * blend + lungeTilt * (1 - blend);
+                    const ambient = 1 - pose.strike * 0.85;
+                    const attackDir = Math.sign(lungeX) || dirX;
+                    body.setPosition(lungeX, (idleY * (1 - blend) + walkY * blend) * ambient + lungeY, 0);
+                    body.angle = walkAngle * blend * ambient - attackDir * pose.tilt;
                     body.setScale(
-                        dirX * (idleSx * (1 - blend) + walkSx * blend),
-                        breathe * (1 - blend) + walkSy * blend,
+                        dirX * (idleSx * (1 - blend) + walkSx * blend) * pose.scaleX,
+                        (breathe * (1 - blend) + walkSy * blend) * pose.scaleY,
                         1,
                     );
                 }

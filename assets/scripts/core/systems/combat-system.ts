@@ -404,11 +404,19 @@ function attack(state: GameState, attacker: UnitState, target: AttackTarget, ran
     target.hp -= dmg;
     if (target.hp < 0) target.hp = 0;
 
-    // 命中表现事件：单位 / 建筑 / 塔都产生"hit"（水晶走专属 crystalHit 表现，避免与冲击环叠加）。
+    // 水晶的近战命中也发事件，否则围攻主城时攻击者只有待机动作。
+    // 表现接触点取水晶朝向攻击者的本体边缘，不改变真实位置/伤害/索敌。
     // atkType = 攻击者兵种，供表现层按兵种播放不同弹道/斩击/冲击特效；
     // uid = 攻击者单位 id，供表现层做近战冲锋（lunge）动作。
-    if (dmg > 0 && kind !== 'crystal') {
-        fx.push({ type: 'hit', x: target.x, y: target.y, side: target.side, sx: attacker.x, sy: attacker.y, atkType: attacker.type, uid: attacker.id, first: isFirstStrike || undefined });
+    const melee = attacker.type === 'tank' || attacker.type === 'rush';
+    if (dmg > 0 && (kind !== 'crystal' || melee)) {
+        let x = target.x, y = target.y;
+        if (kind === 'crystal') {
+            const distance = Math.hypot(attacker.x - x, attacker.y - y) || 1;
+            x += (attacker.x - x) / distance * GAME_CONFIG.crystalBodyRadius;
+            y += (attacker.y - y) / distance * GAME_CONFIG.crystalBodyRadius;
+        }
+        fx.push({ type: 'hit', x, y, side: target.side, sx: attacker.x, sy: attacker.y, atkType: attacker.type, uid: attacker.id, first: isFirstStrike || undefined });
     }
 
     // 反伤（荆棘之甲）：防御方单位把受到伤害的一部分反弹给攻击者
