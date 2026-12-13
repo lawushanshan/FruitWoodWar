@@ -143,6 +143,13 @@ export class Stage {
     /** 本帧需要播放的音效（由控制器取走） */
     private cues: SoundName[] = [];
 
+    /** 预渲染的静态背景（地图 + 河流 + 道路 + 建造区底色），尺寸变化时重建 */
+    private bg: HTMLCanvasElement | null = null;
+    /** 精简特效模式：设备帧率过低时减少粒子与跳字，保证战斗流畅 */
+    private lowFx = false;
+    /** 普通伤害跳字的节流计时（秒） */
+    private textCd = 0;
+
     constructor(canvas: HTMLCanvasElement, assets: Assets) {
         this.canvas = canvas;
         const ctx = canvas.getContext('2d');
@@ -167,7 +174,37 @@ export class Stage {
         this.k = unit * (DESIGN_W / WORLD_W) * dpr;
         this.ox = this.pw / 2;
         this.oy = this.ph / 2;
+        this.buildBackground();
         return unit;
+    }
+
+    /** 预渲染静态背景：宽屏手机上每帧重画 3 张全尺寸大图太费，缓存后每帧只需一次贴图 */
+    private buildBackground(): void {
+        if (this.pw <= 0 || this.ph <= 0) {
+            this.bg = null;
+            return;
+        }
+        const off = document.createElement('canvas');
+        off.width = this.pw;
+        off.height = this.ph;
+        const ctx = off.getContext('2d');
+        if (!ctx) {
+            this.bg = null;
+            return;
+        }
+        const main = this.ctx;
+        this.ctx = ctx;
+        this.drawBackground();
+        this.drawTerrain();
+        this.ctx = main;
+        this.bg = off;
+    }
+
+    /** 设备帧率过低时切换精简特效：粒子减量、跳字停用，战斗优先流畅 */
+    setLowFx(low: boolean): void {
+        if (this.lowFx === low) return;
+        this.lowFx = low;
+        if (low && this.particles.length > 60) this.particles.length = 60;
     }
 
     private sx(x: number): number {
@@ -280,6 +317,8 @@ export class Stage {
             img: ART.fx.star, x, y, vx: 0, vy: 0, g: 0, size: 14, grow: 70, rot: Math.random() * 6.28,
             vrot: 0, t: 0, dur: 0.18, alpha: 0.95,
         });
+        // 精简模式只留一个闪光星，混战时每帧绘制量减半以上
+        if (this.lowFx) return;
         for (let i = 0; i < 2; i++) {
             const a = Math.random() * 6.28;
             this.particle({
@@ -305,7 +344,8 @@ export class Stage {
     }
 
     private debris(x: number, y: number, count: number): void {
-        for (let i = 0; i < count; i++) {
+        const total = this.lowFx ? Math.ceil(count / 2) : count;
+        for (let i = 0; i < total; i++) {
             const a = Math.random() * 6.28;
             const speed = 60 + Math.random() * 90;
             this.particle({
@@ -389,10 +429,10 @@ export class Stage {
         }
     }
 
-    /** 取走本帧累积的音效提示 */
+    /** 取走本帧累积的音效提示（同一帧内同名去重：低帧率时一帧会堆几十个事件） */
     takeCues(): SoundName[] {
         if (this.cues.length === 0) return [];
-        const out = this.cues;
+        const out = [...new Set(this.cues)];
         this.cues = [];
         return out;
     }
@@ -414,12 +454,14 @@ export class Stage {
         this.crystalFlush = 0;
         this.crystalFlashCd = 0;
         this.cues = [];
+        this.textCd = 0;
     }
 
     // ==================== 状态同步（差异检测） ====================
 
     /** 每帧调用：根据上一帧快照检测出生、死亡、受击，并推进动画 */
     sync(state: Readonly<GameState>, dt: number): void {
+        if (this.textCd > 0) this.textCd -= dt;
         // ---- 单位 ----
         const alive = new Set<string>();
         for (const u of state.units) {
@@ -473,7 +515,11 @@ export class Stage {
             fx.spawn = Math.min(1, fx.spawn + dt / 0.22);
             if (hp < fx.prevHp - 0.01) {
                 const dmg = fx.prevHp - hp;
-                if (dmg > 3) this.floatText('-' + Math.round(dmg), x, y + 40, '#ffd0c8', 12, 0.8);
+                // 建筑伤害跳字按时间节流（精简模式下直接停用），混战时不再满屏飘字
+                if (dmg > 3 && !this.lowFx && this.textCd <= 0) {
+                    this.textCd = 0.09;
+                    this.floatText('-' + Math.round(dmg), x, y + 40, '#ffd0c8', 12, 0.8);
+                }
             }
             fx.prevHp = hp;
         };
@@ -835,8 +881,12 @@ export class Stage {
     render(view: StageView): void {
         const ctx = this.ctx;
         ctx.globalAlpha = 1;
-        this.drawBackground();
-        this.drawTerrain();
+        // 静态背景用预渲染缓存：一次贴图替代每帧 3~9 张大图重画
+        if (this.bg) ctx.drawImage(this.bg, 0, 0);
+        else {
+            this.drawBackground();
+            this.drawTerrain();
+        }
         this.drawPlacement(view);
         this.drawSelection(view);
         this.drawCrystals(view);

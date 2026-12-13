@@ -139,6 +139,9 @@ export class Game {
         this.restoreSettings();
         this.bindInput();
         this.onResize();
+        // 部分容器旋转屏幕后不派发 window resize，补听方向变化与可视视口变化，保证界面缩放不错位
+        window.addEventListener('orientationchange', () => this.onResize());
+        window.visualViewport?.addEventListener('resize', () => this.onResize());
     }
 
     /** 资源就绪后调用：进入开始界面并启动主循环 */
@@ -175,11 +178,33 @@ export class Game {
 
     // ==================== 主循环 ====================
 
+    /** 帧率滑动平均值（用于自动降级特效） */
+    private fpsAvg = 60;
+    /** 是否已进入精简特效模式 */
+    private lowFxOn = false;
+    /** 帧率评估倒计时（秒）：每秒评估一次，避免频繁切换 */
+    private fpsCheckCd = 0;
+
+    /** 监测帧率：持续低于 40 帧时切换精简特效，恢复到 52 帧以上再退出（滞回防抖） */
+    private watchPerformance(dt: number): void {
+        if (dt <= 0) return;
+        this.fpsAvg += (1 / dt - this.fpsAvg) * 0.08;
+        this.fpsCheckCd -= dt;
+        if (this.fpsCheckCd > 0) return;
+        this.fpsCheckCd = 1;
+        const low = this.lowFxOn ? this.fpsAvg < 52 : this.fpsAvg < 40;
+        if (low !== this.lowFxOn) {
+            this.lowFxOn = low;
+            this.stage.setLowFx(low);
+        }
+    }
+
     private frame = (ts: number): void => {
         const now = ts / 1000;
         let dt = this.last === 0 ? 0 : now - this.last;
         this.last = now;
         if (dt > 0.25) dt = 0.25;
+        this.watchPerformance(dt);
         this.tick(dt);
         requestAnimationFrame(this.frame);
     };

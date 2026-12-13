@@ -21,3 +21,13 @@
 - 音乐丰富：背景音乐从单曲扩为四套——主页曲（C 大调 88 拍舒缓）、战斗两首（原曲 + E 小调 112 拍新曲）开局轮换、决战时刻曲（A 小调 126 拍急促）；合成脚本新增 build_loop/build_music_pack（tools/generate_audio_pack.py）；打包脚本改出 battle_a/battle_b/home/sudden 四个 m4a（interaction-space/tools/pack_assets.py）；AudioManager 支持多曲目无缝切换（interaction-space/src/assets.ts）；主页在首次点击后播放、开局轮换、决战自动切换、返回主页切回主页曲（interaction-space/src/game.ts）；资源清单测试改查四首音乐（tests/interaction-space.test.ts）
 - 验证：tsc 严格检查通过；全量 207 条测试通过；官方 h5-validator 扫描 11 项全过（产物 2.46MB）；无头浏览器真实鼠标回归 12 项全过；截图确认建造栏按钮明显变大且页签文字完整
 - 路线图登记"互动空间人机闯关模式"为后续项：把人机对战改成难度渐进关卡（星数解锁），更符合互动空间短平快调性（DOCS/03-开发落地路线图.md）
+
+互动空间反向优化修复：底栏溢出与攻击卡顿
+
+- 底栏溢出修复：顶栏与底栏从"固定 96rem 宽 + 居中"改为全宽贴满视口，并预留刘海安全区（safe-area-inset），任何手机横屏下按钮不再被屏幕边缘裁掉（index.html）
+- 页签加大：工厂/科技页签从竖排小按钮（约 63×22px 热区）改为横排大按钮（约 45×48px，高度翻倍），字号 2rem（index.html）
+- 槽位防挤压：槽位图标 4.6→4.2rem、间距收紧，名称超长时省略号截断、价格不压缩，保证最右侧攻城厂完整可见（index.html）
+- 旋转兜底：补听 orientationchange 与 visualViewport resize，部分容器旋转屏幕后不派发 window resize 时界面缩放也能重算（interaction-space/src/game.ts）
+- 攻击卡顿修复：静态背景（地图/河/道路/建造区底色）预渲染到离屏画布，尺寸变化时才重建，每帧一次贴图替代 3~9 张 1280×720 大图重画（interaction-space/src/stage.ts）
+- 特效自动降级：帧率持续低于 40 帧进入精简模式（粒子预算减半、命中特效只留闪光星、建筑伤害跳字停用），恢复 52 帧以上退出，滞回防抖；每帧音效同名去重（interaction-space/src/game.ts、src/stage.ts）
+- 验证：tsc 严格检查通过；全量 207 条测试通过；官方扫描全过（产物 2.46MB）；真实鼠标回归 12 项全过；手机横屏视口（844×390）量测底栏与 5 个槽位全部在屏幕内；CPU 16x 节流模拟低端手机对比：旧版 P50 帧时间 66.7ms（约 15 帧、99.7% 慢帧）→ 新版 16.7ms（满 60 帧、慢帧 0.1%）
