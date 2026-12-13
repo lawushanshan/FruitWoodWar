@@ -45,8 +45,8 @@ export function syncAcademyLevel(state: GameState, side: Side): void {
 /** 学院升级提示文案 */
 function academyMessage(state: GameState, side: Side): string {
     return state.academyLevel[side] === 2
-        ? '战争学院 Lv2！全队攻击+10%，解锁全军强化'
-        : '战争学院 Lv1！解锁兵工厂 Lv3 升级';
+        ? '战争学院二级！全队攻击+10%，解锁全军强化'
+        : '战争学院一级！解锁兵工厂三级升级';
 }
 
 /** 建造报价结果：ok=true 时 cost 为本次实付价格；ok=false 时 message 为不可建/钱不够的原因 */
@@ -121,7 +121,7 @@ export function tryBuild(state: GameState, itemId: BuildingItemId, position: Pos
             atkSpeed: AURA_TOWER_CONFIG.atkSpeed,
             atkCd: 0,
         });
-        return { ok: true, message: '建造了光环塔！周围 400px 己方攻速 +15%' };
+        return { ok: true, message: '建造了光环塔！周围 400 像素内己方攻速 +15%' };
     }
 
     // 战争学院：放置为可被拆除的实体建筑，等级由场上学院实体推导（被拆即失效）
@@ -174,7 +174,7 @@ export function tryUpgrade(state: GameState, buildingId: string, side: Side = st
         return { ok: false, message: '该工厂已满级！' };
     }
     if (building.level === 2 && state.academyLevel[side] < 1) {
-        return { ok: false, message: '升级 Lv3 需要先建造战争学院！' };
+        return { ok: false, message: '升级到三级需要先建造战争学院！' };
     }
     if (state.gold[side] < cost) {
         return { ok: false, message: `金币不足！需要 ${cost} 金` };
@@ -185,7 +185,8 @@ export function tryUpgrade(state: GameState, buildingId: string, side: Side = st
     // 建筑血量随等级提升（同步回满增量部分）
     applyBuildingLevelHp(building, BUILDING_CONFIG[building.unitType]);
     const stars = building.level === 2 ? '★' : '★★';
-    return { ok: true, message: `工厂升级到 Lv${building.level}${stars}！出兵属性 ×${building.level === 2 ? '1.5' : '2.2'}` };
+    const levelText = building.level === 2 ? '二级' : '三级';
+    return { ok: true, message: `工厂升级到${levelText}${stars}！出兵属性 ×${building.level === 2 ? '1.5' : '2.2'}` };
 }
 
 /** 处理全军强化命令：需学院 Lv2，价格逐层递增，攻击 +8%/层，无限叠加 */
@@ -194,7 +195,7 @@ export function tryResearch(state: GameState, side: Side = state.playerSide): Co
         return { ok: false };
     }
     if (state.academyLevel[side] < 2) {
-        return { ok: false, message: '全军强化需要战争学院 Lv2！' };
+        return { ok: false, message: '全军强化需要战争学院二级！' };
     }
     const cost = researchCost(state.researchLayers[side]);
     if (state.gold[side] < cost) {

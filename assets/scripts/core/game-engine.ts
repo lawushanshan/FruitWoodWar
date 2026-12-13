@@ -146,6 +146,20 @@ export class GameEngine {
     }
 
     /**
+     * QA 调试：直接判定胜负（自检流程用）。
+     * 把败方水晶血量清零后走正常胜负结算，星级与结算数据仍由 victory-system 计算。
+     */
+    debugForceEnd(winner: Side): boolean {
+        const s = this._state;
+        if (s.phase !== 'playing' || s.stats.result) return false;
+        const loser = s.crystals.find(c => c.side !== winner);
+        if (!loser) return false;
+        loser.hp = 0;
+        stepVictory(s, 0);
+        return this._state.stats.result !== null;
+    }
+
+    /**
      * 复活玩家方水晶（广告激励入口）。
      * 恢复比例的血量并回到 playing 阶段；每局调用次数由表现层的 AdManager 控制。
      */

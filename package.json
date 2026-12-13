@@ -5,7 +5,10 @@
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:interaction": "node interaction-space/tools/build.mjs",
+    "check:interaction": "node interaction-space/tools/build.mjs --check",
+    "typecheck:interaction": "tsc -p interaction-space/tsconfig.json"
   },
   "devDependencies": {
     "@types/ws": "^8.18.1",

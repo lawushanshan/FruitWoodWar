@@ -18,7 +18,7 @@ export const FACTION_CONFIG: Record<FactionId, FactionConfig> = {
     fruit: {
         id: 'fruit',
         name: '水果王国',
-        passive: '阳光生长·出兵快20%',
+        passive: '阳光生长·出兵快25%',
         priceMult: 0.94,
         hpMult: 0.95,
         atkMult: 0.95,

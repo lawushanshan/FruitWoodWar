@@ -32,7 +32,7 @@ export const UNIT_CONFIG: Record<UnitType, UnitConfig> = {
         cost: 130, bounty: 7, unitsPerWave: 3, splashRadius: 0, icon: '🏹',
     },
     aoe: {
-        type: 'aoe', name: 'AOE', hp: 120, atk: 35,
+        type: 'aoe', name: '范围', hp: 120, atk: 35,
         speed: 45, range: 175, atkSpeed: 0.8,
         cost: 180, bounty: 8, unitsPerWave: 2, splashRadius: 75, icon: '✨',
     },

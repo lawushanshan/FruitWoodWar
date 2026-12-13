@@ -21,7 +21,7 @@ export const BUILDING_IDS: BuildingItemId[] = ['tank', 'ranged', 'aoe', 'rush', 
 export const BUILDING_CONFIG: Record<BuildingItemId, BuildingConfig> = {
     tank: { id: 'tank', kind: 'factory', name: '坦克厂', hp: 800, cost: 150, icon: '🛡️', unitType: 'tank' },
     ranged: { id: 'ranged', kind: 'factory', name: '远程厂', hp: 700, cost: 130, icon: '🏹', unitType: 'ranged' },
-    aoe: { id: 'aoe', kind: 'factory', name: 'AOE厂', hp: 600, cost: 180, icon: '✨', unitType: 'aoe' },
+    aoe: { id: 'aoe', kind: 'factory', name: '范围厂', hp: 600, cost: 180, icon: '✨', unitType: 'aoe' },
     rush: { id: 'rush', kind: 'factory', name: '冲锋厂', hp: 700, cost: 160, icon: '⚡', unitType: 'rush' },
     siege: { id: 'siege', kind: 'factory', name: '攻城厂', hp: 900, cost: 200, icon: '🪨', unitType: 'siege' },
     academy: { id: 'academy', kind: 'academy', name: '战争学院', hp: 1000, cost: GAME_CONFIG.academyLv1Cost, icon: '🎓' },

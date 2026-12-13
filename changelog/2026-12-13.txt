@@ -1,0 +1,13 @@
+互动空间专版（路线 B）首版落地
+
+- 新增互动空间专版目录 interaction-space/：复用规则核心与配置，新写 Canvas 战场渲染、DOM 界面、音频与输入，产出可上传的离线 H5
+  - src/main.ts（入口与错误兜底）、src/game.ts（对局控制器）、src/stage.ts（战场渲染与特效）、src/ui.ts（顶栏、建造栏、弹层、档案图鉴）、src/assets.ts（资源清单、图片加载、音频）、src/text.ts（全部界面文案）
+  - index.html（入口页面与样式）、tsconfig.json、tools/build.mjs（打包、压缩、官方扫描）、tools/pack_assets.py（资源压缩与图标）
+- 资源压缩：美术 120 张 4.96MB → 1.33MB，音频 13 个 7.0MB → 0.52MB；补一个合成的"击败"音效；生成 300×300 作品图标。产物 1.90MB，压缩包 1.76MB
+- 规则核心文案去英文：兵种"AOE"改"范围"、建筑"AOE厂"改"范围厂"，学院与升级提示里的 Lv、px 改中文（config/unit-config.ts、config/building-config.ts、core/systems/building-system.ts）
+- 修正水果阵营被动文案"出兵快20%"为"出兵快25%"，与实际 15 秒对 20 秒一致（config/faction-config.ts）
+- 引擎新增自检接口 debugForceEnd（core/game-engine.ts）
+- 新增 tests/interaction-space.test.ts：文案合规、资源清单、产物结构、自检接口共 12 条
+- 修复：返回主页后后台仍在推进对局，改为回到主页即结束本局（interaction-space/src/game.ts）
+- package.json 新增 build:interaction、check:interaction、typecheck:interaction 三个脚本
+- 验证：全量 203 条测试通过；官方 h5-validator 扫描产物目录与 zip 共 11 项全过；无头浏览器真实鼠标事件 12 项全过（开始、选建筑、点格子建造、出兵、暂停、返回主页、新一局）
