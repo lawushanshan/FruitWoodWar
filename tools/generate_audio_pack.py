@@ -107,7 +107,59 @@ def build_music() -> None:
     write_wav(MUSIC / "battle_loop.wav", out, channels=2)
 
 
+def build_loop(name, bpm, chords, melody, lead_shape, lead_gain, pad_gain, bass_gain, kick_gain, hat_gain, bars=8, seed=19):
+    """按给定参数合成一首 8 小节循环曲：和弦垫 + 主旋律 + 低音 + 底鼓 + 踩镲。"""
+    beat = 60.0 / bpm
+    duration = beat * 4 * bars
+    total = int(RATE * duration)
+    rng = random.Random(seed)
+    out: list[float] = []
+    for i in range(total):
+        t = i / RATE
+        bar = int(t / (beat * 4))
+        chord = chords[bar % len(chords)]
+        pad = sum(math.sin(TAU * f * t) for f in chord) / 3.0 * pad_gain
+        note_index = int(t / (beat / 2)) % len(melody)
+        note_t = t % (beat / 2)
+        lead = tone(melody[note_index], note_t, beat * 0.42, lead_shape, lead_gain)
+        bass = tone(chord[0] / 2, t % beat, beat * 0.65, "sine", bass_gain)
+        kick_phase = t % beat
+        kick = math.sin(TAU * (90 - 45 * min(1.0, kick_phase / 0.12)) * kick_phase) * max(0.0, 1.0 - kick_phase / 0.18) * kick_gain
+        hat_phase = t % (beat / 2)
+        hat = (rng.random() * 2 - 1) * max(0.0, 1.0 - hat_phase / 0.035) * hat_gain
+        value = pad + lead + bass + kick + hat
+        fade = min(1.0, t / 0.5, (duration - t) / 0.5)
+        out.extend((value * fade, value * fade * 0.96))
+    write_wav(MUSIC / f"{name}.wav", out, channels=2)
+
+
+def build_music_pack() -> None:
+    """互动空间专版的三首新循环曲（战斗一号沿用上面的 battle_loop）。"""
+    # 主页：C 大调、88 拍，轻松舒缓
+    build_loop(
+        "home_loop", 88,
+        chords=[(261.63, 329.63, 392.00), (220.00, 261.63, 329.63), (174.61, 220.00, 261.63), (196.00, 246.94, 293.66)],
+        melody=[523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 440.00, 523.25],
+        lead_shape="sine", lead_gain=0.11, pad_gain=0.09, bass_gain=0.08, kick_gain=0.08, hat_gain=0.015, seed=23,
+    )
+    # 战斗二号：E 小调、112 拍，鼓点更密
+    build_loop(
+        "battle_b", 112,
+        chords=[(164.81, 196.00, 246.94), (130.81, 164.81, 196.00), (196.00, 246.94, 293.66), (146.83, 174.61, 220.00)],
+        melody=[329.63, 392.00, 493.88, 440.00, 392.00, 329.63, 293.66, 246.94],
+        lead_shape="triangle", lead_gain=0.13, pad_gain=0.08, bass_gain=0.12, kick_gain=0.18, hat_gain=0.03, seed=31,
+    )
+    # 决战时刻：A 小调、126 拍，低音更有压迫感
+    build_loop(
+        "sudden_loop", 126,
+        chords=[(220.00, 261.63, 329.63), (174.61, 220.00, 261.63), (164.81, 207.65, 246.94), (164.81, 207.65, 246.94)],
+        melody=[440.00, 523.25, 659.25, 523.25, 440.00, 415.30, 329.63, 415.30],
+        lead_shape="saw", lead_gain=0.09, pad_gain=0.09, bass_gain=0.16, kick_gain=0.20, hat_gain=0.035, seed=47,
+    )
+
+
 if __name__ == "__main__":
     build_sfx()
     build_music()
+    build_music_pack()
     print(f"generated {len(list(SFX.glob('*.wav')))} sfx + {len(list(MUSIC.glob('*.wav')))} music in {ROOT}")

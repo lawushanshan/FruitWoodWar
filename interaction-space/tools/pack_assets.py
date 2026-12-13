@@ -137,11 +137,18 @@ def synth_kill_wav(path):
 
 
 def pack_audio():
-    convert_audio(
-        os.path.join(SRC_AUDIO, 'music', 'battle_loop.wav'),
-        os.path.join(OUT_AUDIO, 'bgm.m4a'),
-        96000,
-    )
+    # 背景音乐四首：主页、战斗两首轮换、决战时刻（96k 立体声）
+    music_dir = os.path.join(SRC_AUDIO, 'music')
+    for src_name, out_name in (
+        ('battle_loop.wav', 'battle_a.m4a'),
+        ('battle_b.wav', 'battle_b.m4a'),
+        ('home_loop.wav', 'home.m4a'),
+        ('sudden_loop.wav', 'sudden.m4a'),
+    ):
+        src = os.path.join(music_dir, src_name)
+        if not os.path.exists(src):
+            sys.exit('缺少背景音乐源文件：%s（先在仓库根目录运行 python3 tools/generate_audio_pack.py）' % src)
+        convert_audio(src, os.path.join(OUT_AUDIO, out_name), 96000)
     sfx_dir = os.path.join(SRC_AUDIO, 'sfx')
     for name in sorted(os.listdir(sfx_dir)):
         if not name.endswith('.wav'):

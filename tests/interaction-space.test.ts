@@ -16,7 +16,7 @@ import { FACTION_CONFIG } from '../assets/scripts/config/faction-config';
 import { UNIT_CONFIG } from '../assets/scripts/config/unit-config';
 import { GameEngine } from '../assets/scripts/core/game-engine';
 import { SeededRandomSource } from '../assets/scripts/core/random';
-import { BGM_FILE, SOUND_FILES, allArtPaths } from '../interaction-space/src/assets';
+import { MUSIC_FILES, SOUND_FILES, allArtPaths } from '../interaction-space/src/assets';
 import { WORK_NAME } from '../interaction-space/src/text';
 
 const ROOT = path.resolve(__dirname, '..');
@@ -146,7 +146,7 @@ describe('互动空间资源清单', () => {
     });
 
     it('每个音效和背景音乐文件都存在', () => {
-        const names = [...Object.values(SOUND_FILES), BGM_FILE];
+        const names = [...Object.values(SOUND_FILES), ...Object.values(MUSIC_FILES)];
         const missing = names.filter(name => !existsSync(path.join(PKG, 'assets', 'audio', name)));
         expect(missing).toEqual([]);
     });

@@ -26,6 +26,7 @@ import { AudioManager, type Assets } from './assets';
 import { Stage, type Selected } from './stage';
 import { TEXT } from './text';
 import { UI, type InfoModel } from './ui';
+import { TECH_TIPS, UNIT_TIPS, tipFor } from './unit-tips';
 
 /** 逻辑步长：规则按固定 1/30 秒推进，保证不同帧率下结果一致 */
 const LOGIC_DT = 1 / 30;
@@ -79,6 +80,8 @@ export class Game {
     private paused = false;
     /** 是否处于一局对战中（返回主页后为 false，后台不再推进规则） */
     private inMatch = false;
+    /** 开局次数：战斗背景音乐两首轮换用 */
+    private battleRound = 0;
 
     private placing: BuildingItemId | null = null;
     private hover: Position | null = null;
@@ -110,7 +113,11 @@ export class Game {
         this.canvas = canvas;
         this.stage = new Stage(canvas, assets);
         this.ui = new UI(uiRoot, {
-            click: () => this.audio.play('click'),
+            click: () => {
+                this.audio.play('click');
+                // 第一次任意点击后才有播放权限，趁机把主页音乐放起来
+                this.ensureHomeMusic();
+            },
             start: (faction, difficulty) => this.startMatch(faction, difficulty),
             openProfile: () => this.ui.showProfile(this.profile),
             closeProfile: () => this.backFromProfile(),
@@ -245,6 +252,8 @@ export class Game {
             this.suddenStarted = true;
             this.ui.showBanner(TEXT.banner.sudden, true, 3200);
             this.audio.play('sudden');
+            // 决战时刻换成更紧张的曲子
+            this.audio.startMusic('sudden');
         }
 
         const debts = s.tempBuffs.filter(b => b.type === 'debt');
@@ -307,7 +316,9 @@ export class Game {
         this.ui.hideScreens();
         this.ui.setPage('factory');
         this.ui.setBattleVisible(true);
-        this.audio.startMusic();
+        // 战斗音乐两首轮换，避免长时间单曲听腻
+        this.battleRound++;
+        this.audio.startMusic(this.battleRound % 2 === 1 ? 'battleA' : 'battleB');
         this.startTutorial();
         this.selfTestStage = __SELFTEST__ ? 0 : -1;
         this.selfTestClock = 0;
@@ -333,7 +344,6 @@ export class Game {
 
     private goHome(): void {
         const { faction, difficulty } = this.ui.getSelection();
-        this.audio.stopMusic();
         // 回到主页就结束这一局：换成空的初始状态，后台不再推进规则
         this.inMatch = false;
         this.paused = false;
@@ -343,6 +353,12 @@ export class Game {
         this.stage.reset();
         this.ui.setBattleVisible(false);
         this.ui.showStart();
+        this.ensureHomeMusic();
+    }
+
+    /** 确保主页音乐在响（没有播放权限时会静默失败，等下一次点击再试） */
+    private ensureHomeMusic(): void {
+        if (!this.audio.musicPlaying()) this.audio.startMusic('home');
     }
 
     private backFromProfile(): void {
@@ -353,6 +369,12 @@ export class Game {
 
     private endModel(s: Readonly<GameState>) {
         const result = s.stats.result;
+        // 双方水晶同时归零时，把判定依据讲清楚
+        const reason = result?.reason === 'both-zero'
+            ? result.tieBreak === 'kills' ? TEXT.end.tieKills
+                : result.tieBreak === 'gold' ? TEXT.end.tieGold
+                    : TEXT.end.tiePlayer
+            : undefined;
         return {
             won: !!result && result.winner === s.playerSide,
             stars: result?.stars ?? 1,
@@ -360,6 +382,7 @@ export class Game {
             gold: result?.playerGold ?? 0,
             duration: result?.duration ?? s.time,
             wave: s.wave,
+            reason,
         };
     }
 
@@ -502,10 +525,12 @@ export class Game {
             const u = s.units.find(item => item.id === sel.id);
             if (u) {
                 const conf = UNIT_CONFIG[u.type];
+                const tip = UNIT_TIPS[u.type];
                 const elite = u.statLevel ?? u.level;
                 model = {
                     title: TEXT.info.elite(elite) + conf.name,
                     stats: `${TEXT.info.hp} ${Math.max(0, Math.ceil(u.hp))}/${u.maxHp} · ${TEXT.info.atk} ${Math.round(u.atk)} · ${TEXT.info.range} ${u.range}`,
+                    tip: `${tip.strong}；${tip.weak}`,
                 };
             }
         } else if (sel.kind === 'building') {
@@ -517,6 +542,7 @@ export class Game {
                     title: academy ? conf.name : `${conf.name} · ${TEXT.upgrade.level(b.level)}`,
                     stats: `${TEXT.info.hp} ${Math.max(0, Math.ceil(b.hp))}/${b.maxHp}`
                         + (b.disabledUntil !== undefined && b.disabledUntil > s.time ? ` · ${TEXT.info.closed}` : ''),
+                    tip: academy ? TECH_TIPS.academy : tipFor(b.unitType ?? 'tank'),
                 };
                 if (b.side === s.playerSide && !academy) {
                     const up = this.ui.upgradeText(b.level, s.academyLevel[b.side], s.gold[b.side]);
@@ -529,6 +555,7 @@ export class Game {
                 model = {
                     title: t.kind === 'aura' ? TEXT.info.auraTower : TEXT.info.baseTower,
                     stats: `${TEXT.info.hp} ${Math.max(0, Math.ceil(t.hp))}/${t.maxHp} · ${TEXT.info.atk} ${t.atk} · ${TEXT.info.range} ${t.range}`,
+                    tip: t.kind === 'aura' ? TECH_TIPS.aura : undefined,
                 };
             }
         } else {
@@ -567,7 +594,8 @@ export class Game {
         }
         const factories = s.buildings.filter(b => b.side === s.playerSide && b.kind !== 'academy').length;
         if (this.tutorialStep === 0) {
-            this.ui.guide(TEXT.tutorial.pick, 170, 470, true);
+            // 底部建造栏加高后，气泡往上挪一点避免被盖住
+            this.ui.guide(TEXT.tutorial.pick, 170, 450, true);
             if (this.placing) this.tutorialStep = 1;
         } else if (this.tutorialStep === 1) {
             this.ui.guide(TEXT.tutorial.place, 232, 112, true);

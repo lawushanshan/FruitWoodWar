@@ -101,7 +101,15 @@ export const SOUND_FILES: Record<SoundName, string> = {
     sudden: 'sudden_death.m4a',
 };
 
-export const BGM_FILE = 'bgm.m4a';
+/** 背景音乐名与文件：主页、战斗两首轮换、决战时刻 */
+export type MusicName = 'home' | 'battleA' | 'battleB' | 'sudden';
+
+export const MUSIC_FILES: Record<MusicName, string> = {
+    home: 'home.m4a',
+    battleA: 'battle_a.m4a',
+    battleB: 'battle_b.m4a',
+    sudden: 'sudden.m4a',
+};
 
 /** 图片资源库：按路径缓存已加载的图片 */
 export class Assets {
@@ -143,10 +151,13 @@ const THROTTLE_MS: Partial<Record<SoundName, number>> = {
 /** 每个音效准备几个播放实例，允许重叠 */
 const POOL_SIZE = 3;
 
-/** 音频管理：音效节流播放、背景音乐循环、静音开关 */
+/** 音频管理：音效节流播放、多曲目背景音乐切换、静音开关 */
 export class AudioManager {
     private pools = new Map<SoundName, HTMLAudioElement[]>();
-    private bgm: HTMLAudioElement | null = null;
+    /** 每首背景音乐一个播放实例，切换时不重复加载 */
+    private musics = new Map<MusicName, HTMLAudioElement>();
+    /** 当前正在播放的曲目（切同曲时跳过，避免音乐重启） */
+    private current: MusicName | null = null;
     private lastPlay = new Map<SoundName, number>();
     private muted = false;
 
@@ -163,12 +174,14 @@ export class AudioManager {
             }
             this.pools.set(name, pool);
         }
-        const bgm = new Audio();
-        bgm.preload = 'auto';
-        bgm.loop = true;
-        bgm.volume = 0.3;
-        bgm.src = AUDIO_DIR + BGM_FILE;
-        this.bgm = bgm;
+        for (const name of Object.keys(MUSIC_FILES) as MusicName[]) {
+            const audio = new Audio();
+            audio.preload = 'auto';
+            audio.loop = true;
+            audio.volume = 0.3;
+            audio.src = AUDIO_DIR + MUSIC_FILES[name];
+            this.musics.set(name, audio);
+        }
     }
 
     /** 播放一个音效（带节流；浏览器拒绝自动播放时静默忽略） */
@@ -190,26 +203,49 @@ export class AudioManager {
         if (result && typeof result.catch === 'function') result.catch(() => undefined);
     }
 
-    startMusic(): void {
-        if (!this.bgm) return;
-        this.bgm.muted = this.muted;
-        const result = this.bgm.play();
+    /** 播放指定背景音乐（正在播同一首时不动；浏览器拒绝自动播放时静默忽略） */
+    startMusic(name: MusicName): void {
+        if (this.current === name) {
+            // 同一首：只需确保它在播（比如刚解除静音）
+            const audio = this.musics.get(name);
+            if (audio && audio.paused) {
+                audio.muted = this.muted;
+                const result = audio.play();
+                if (result && typeof result.catch === 'function') result.catch(() => undefined);
+            }
+            return;
+        }
+        if (this.current !== null) this.musics.get(this.current)?.pause();
+        const audio = this.musics.get(name);
+        if (!audio) return;
+        this.current = name;
+        audio.muted = this.muted;
+        const result = audio.play();
         if (result && typeof result.catch === 'function') result.catch(() => undefined);
     }
 
+    /** 当前是否有背景音乐在播 */
+    musicPlaying(): boolean {
+        return this.current !== null && !this.musics.get(this.current)!.paused;
+    }
+
     stopMusic(): void {
-        if (!this.bgm) return;
-        this.bgm.pause();
-        try {
-            this.bgm.currentTime = 0;
-        } catch {
-            // 同上，忽略
+        if (this.current === null) return;
+        const audio = this.musics.get(this.current);
+        if (audio) {
+            audio.pause();
+            try {
+                audio.currentTime = 0;
+            } catch {
+                // 某些浏览器在未就绪时设置进度会抛错，忽略即可
+            }
         }
+        this.current = null;
     }
 
     setMuted(muted: boolean): void {
         this.muted = muted;
-        if (this.bgm) this.bgm.muted = muted;
+        for (const audio of this.musics.values()) audio.muted = muted;
     }
 
     isMuted(): boolean {

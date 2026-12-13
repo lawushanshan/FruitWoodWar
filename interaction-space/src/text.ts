@@ -88,6 +88,10 @@ export const TEXT = {
         home: '返回主页',
         newBest: '新纪录！',
         unlock: (name: string, wins: number) => `解锁新卡：${name}（累计 ${wins} 胜）`,
+        // 双方水晶同时归零时的判定说明（展示在结算标题下方）
+        tieKills: '双方水晶同时过载：击败数更多的一方获胜',
+        tieGold: '双方水晶同时过载，击败数相同：剩余金币更多的一方获胜',
+        tiePlayer: '双方水晶同时过载，击败数与金币都相同：判定挑战方获胜',
     },
 
     pause: {

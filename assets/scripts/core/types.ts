@@ -302,6 +302,14 @@ export interface MatchResult {
     duration: number;
     /** 玩家方剩余金币（结算展示） */
     playerGold: number;
+    /** 结束原因：一方水晶被击破 / 双方水晶同时归零（决战时刻过载） */
+    reason: 'crystal' | 'both-zero';
+    /**
+     * 双方同时归零时的判定依据（依次比较）：
+     * kills 击败数多者胜 → gold 击败数相同比剩余金币 → player 完全相同判玩家胜；
+     * 一方水晶被击破时为 none。
+     */
+    tieBreak: 'none' | 'kills' | 'gold' | 'player';
 }
 
 /** 对局统计 */

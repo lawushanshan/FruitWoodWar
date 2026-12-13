@@ -54,4 +54,55 @@ describe('胜负系统', () => {
         expect(s.stats.result).toBe(firstResult); // 结果不变
         expect(s.phase).toBe('ended');
     });
+
+    it('一方水晶被击破：结束原因为击破，无附加判定', () => {
+        const engine = makeEngine();
+        const s = writableState(engine);
+        clearBattlefield(s);
+        s.crystals.find(c => c.side === 'blue')!.hp = 0;
+        engine.step(1 / 60);
+        expect(s.stats.result?.reason).toBe('crystal');
+        expect(s.stats.result?.tieBreak).toBe('none');
+    });
+});
+
+describe('双方水晶同时归零的判定', () => {
+    /** 把双方水晶都清零并推进一帧 */
+    function endBoth(engine: ReturnType<typeof makeEngine>) {
+        const s = writableState(engine);
+        clearBattlefield(s);
+        s.crystals.forEach(c => { c.hp = 0; });
+        engine.step(1 / 60);
+        return s;
+    }
+
+    it('击败数多的一方获胜', () => {
+        const engine = makeEngine();
+        const s = writableState(engine);
+        s.stats.kills = { red: 5, blue: 9 };
+        endBoth(engine);
+        expect(s.stats.result?.winner).toBe('blue');
+        expect(s.stats.result?.reason).toBe('both-zero');
+        expect(s.stats.result?.tieBreak).toBe('kills');
+    });
+
+    it('击败数相同：剩余金币多的一方获胜', () => {
+        const engine = makeEngine();
+        const s = writableState(engine);
+        s.stats.kills = { red: 4, blue: 4 };
+        s.gold = { red: 300, blue: 120 };
+        endBoth(engine);
+        expect(s.stats.result?.winner).toBe('red');
+        expect(s.stats.result?.tieBreak).toBe('gold');
+    });
+
+    it('击败数和金币都相同：判玩家胜', () => {
+        const engine = makeEngine();
+        const s = writableState(engine);
+        s.stats.kills = { red: 4, blue: 4 };
+        s.gold = { red: 100, blue: 100 };
+        endBoth(engine);
+        expect(s.stats.result?.winner).toBe('red');
+        expect(s.stats.result?.tieBreak).toBe('player');
+    });
 });

@@ -12,3 +12,12 @@
 - package.json 新增 build:interaction、check:interaction、typecheck:interaction 三个脚本
 - 验证：全量 203 条测试通过；官方 h5-validator 扫描产物目录与 zip 共 11 项全过；无头浏览器真实鼠标事件 12 项全过（开始、选建筑、点格子建造、出兵、暂停、返回主页、新一局）
 - 互动空间发布（未提审）：上传压缩包与 300×300 图标，创建作品「果林大战」（横屏），AppID tt117167cc8f0064ea21，状态为草稿；体验二维码 interaction-space/experience-qr.gif（本地生成，不入库）
+
+互动空间体验优化五项
+
+- 双方水晶同时归零的判定依据：MatchResult 新增 reason（crystal 击破 / both-zero 同时归零）与 tieBreak（kills 击败数 / gold 金币 / player 判挑战方）字段（core/types.ts）；victory-system 同时归零时按"击败数多者胜 → 击败数相同比剩余金币 → 都相同判挑战方胜"结算（core/systems/victory-system.ts）；新增 4 条测试（tests/victory.test.ts）；结算面板在同时归零时展示判定说明（interaction-space/src/text.ts、src/ui.ts、src/game.ts）
+- 兵种技能与说明接入：新增 interaction-space/src/unit-tips.ts（五个兵种的定位、技能、克制、弱点、应对，四条科技说明）；图鉴兵种详情展示五行说明（ui.ts）；点选战场单位/建筑时信息条显示克制与弱点或效果说明（game.ts）；建造栏按钮加悬停说明
+- 建造栏放大：底栏高度 6.4rem → 8rem，页签宽 8.4rem、字号 1.9rem 并禁止换行，槽位图标 3.6rem → 4.6rem、名称 2rem、价格 2.1rem，手指热区明显变大；提示条与信息条位置随之上移；新手引导气泡位置微调（index.html、interaction-space/src/game.ts）
+- 音乐丰富：背景音乐从单曲扩为四套——主页曲（C 大调 88 拍舒缓）、战斗两首（原曲 + E 小调 112 拍新曲）开局轮换、决战时刻曲（A 小调 126 拍急促）；合成脚本新增 build_loop/build_music_pack（tools/generate_audio_pack.py）；打包脚本改出 battle_a/battle_b/home/sudden 四个 m4a（interaction-space/tools/pack_assets.py）；AudioManager 支持多曲目无缝切换（interaction-space/src/assets.ts）；主页在首次点击后播放、开局轮换、决战自动切换、返回主页切回主页曲（interaction-space/src/game.ts）；资源清单测试改查四首音乐（tests/interaction-space.test.ts）
+- 验证：tsc 严格检查通过；全量 207 条测试通过；官方 h5-validator 扫描 11 项全过（产物 2.46MB）；无头浏览器真实鼠标回归 12 项全过；截图确认建造栏按钮明显变大且页签文字完整
+- 路线图登记"互动空间人机闯关模式"为后续项：把人机对战改成难度渐进关卡（星数解锁），更符合互动空间短平快调性（DOCS/03-开发落地路线图.md）

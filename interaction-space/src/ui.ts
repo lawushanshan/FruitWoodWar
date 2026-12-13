@@ -22,6 +22,7 @@ import type {
 } from '../../assets/scripts/core/types';
 import { ART, ART_DIR } from './assets';
 import { formatTime, TEXT, WORK_NAME } from './text';
+import { TECH_TIPS, UNIT_TIPS, tipFor } from './unit-tips';
 
 /** 界面回调：由控制器实现 */
 export interface UIHandlers {
@@ -51,6 +52,8 @@ export type BuildPage = 'factory' | 'tech';
 export interface InfoModel {
     title: string;
     stats: string;
+    /** 一句话说明（兵种克制、科技效果），没有则不显示 */
+    tip?: string;
     /** 己方兵工厂才有：升级按钮 */
     upgrade?: { buildingId: string; text: string; enabled: boolean };
 }
@@ -63,6 +66,8 @@ export interface EndModel {
     gold: number;
     duration: number;
     wave: number;
+    /** 双方水晶同时归零时的判定说明，普通击破不显示 */
+    reason?: string;
 }
 
 type SlotDef =
@@ -133,6 +138,7 @@ export class UI {
     private infoBox!: HTMLElement;
     private infoTitle!: HTMLElement;
     private infoStats!: HTMLElement;
+    private infoTip!: HTMLElement;
     private infoUpgrade!: HTMLButtonElement;
     private infoUpgradeId = '';
 
@@ -269,10 +275,12 @@ export class UI {
         this.infoBox = el('div', 'info hidden');
         this.infoTitle = el('div', 'iname');
         this.infoStats = el('div', 'istat');
+        this.infoTip = el('div', 'itip hidden');
         this.infoUpgrade = this.button('btn', '', () => this.handlers.upgrade(this.infoUpgradeId));
         const infoText = el('div');
         infoText.appendChild(this.infoTitle);
         infoText.appendChild(this.infoStats);
+        infoText.appendChild(this.infoTip);
         this.infoBox.appendChild(infoText);
         this.infoBox.appendChild(this.infoUpgrade);
         const infoClose = this.button('btn ghost', TEXT.upgrade.close, () => this.handlers.closeInfo());
@@ -302,6 +310,10 @@ export class UI {
     private makeSlot(def: SlotDef): SlotView {
         const root = el('button', 'slot');
         root.type = 'button';
+        // 按钮说明（电脑端悬停可见；手机端看信息条与图鉴）
+        root.title = def.kind === 'build'
+            ? tipFor(def.itemId)
+            : def.kind === 'research' ? TECH_TIPS.research : TECH_TIPS.shield;
         const icon = def.kind === 'build'
             ? ART.ui.build(def.itemId)
             : def.kind === 'research' ? ART.ui.research : ART.ui.hpBlue;
@@ -490,6 +502,9 @@ export class UI {
         }
         this.setText(this.infoTitle, model.title);
         this.setText(this.infoStats, model.stats);
+        // 一句话说明：没有就不占位置
+        this.setText(this.infoTip, model.tip ?? '');
+        this.infoTip.classList.toggle('hidden', !model.tip);
         if (model.upgrade) {
             this.infoUpgradeId = model.upgrade.buildingId;
             this.setText(this.infoUpgrade, model.upgrade.text);
@@ -658,6 +673,8 @@ export class UI {
         const card = this.endCard;
         card.replaceChildren();
         card.appendChild(el('h2', undefined, model.won ? TEXT.end.win : TEXT.end.lose));
+        // 双方水晶同时归零时，告诉玩家是靠什么分出胜负的
+        if (model.reason) card.appendChild(el('p', 'end-reason', model.reason));
         const stars = el('div', 'stars');
         for (let i = 1; i <= 3; i++) {
             const star = el('i', i <= model.stars ? 'on' : undefined, '★');
@@ -806,6 +823,7 @@ export class UI {
 
     private showUnitDetail(faction: FactionId, role: UnitType): void {
         const conf = UNIT_CONFIG[role];
+        const tip = UNIT_TIPS[role];
         const box = this.detailCard;
         box.replaceChildren();
         const wrap = el('div', 'detail');
@@ -815,6 +833,12 @@ export class UI {
         text.appendChild(el('p', undefined, `${TEXT.info.hp} ${conf.hp} · ${TEXT.info.atk} ${conf.atk}`));
         text.appendChild(el('p', undefined, `${TEXT.info.range} ${conf.range} · ${TEXT.info.speed} ${conf.speed}`));
         text.appendChild(el('p', undefined, `${TEXT.info.bounty} ${conf.bounty} · ${TEXT.info.perWave} ${conf.unitsPerWave}`));
+        // 技能与克制说明：让玩家知道每个兵种怎么用、怎么应对
+        text.appendChild(el('p', 'tip-line role', tip.role));
+        text.appendChild(el('p', 'tip-line', `技能：${tip.skill}`));
+        text.appendChild(el('p', 'tip-line good', tip.strong));
+        text.appendChild(el('p', 'tip-line bad', tip.weak));
+        text.appendChild(el('p', 'tip-line', `应对：${tip.counter}`));
         wrap.appendChild(text);
         box.appendChild(wrap);
         const row = el('div', 'row');
