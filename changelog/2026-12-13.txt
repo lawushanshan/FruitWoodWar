@@ -11,3 +11,4 @@
 - 修复：返回主页后后台仍在推进对局，改为回到主页即结束本局（interaction-space/src/game.ts）
 - package.json 新增 build:interaction、check:interaction、typecheck:interaction 三个脚本
 - 验证：全量 203 条测试通过；官方 h5-validator 扫描产物目录与 zip 共 11 项全过；无头浏览器真实鼠标事件 12 项全过（开始、选建筑、点格子建造、出兵、暂停、返回主页、新一局）
+- 互动空间发布（未提审）：上传压缩包与 300×300 图标，创建作品「果林大战」（横屏），AppID tt117167cc8f0064ea21，状态为草稿；体验二维码 interaction-space/experience-qr.gif（本地生成，不入库）
